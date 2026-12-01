@@ -247,4 +247,39 @@ console.assert(
   "Tutar sütunu yokken sessizce 0 TL'lik satır üretilmemeli",
 );
 
+// Ödeme sütununun adı üçüncü kez değişti: "ÖNCEKİ AY TAHSİLATI" ->
+// "ÖNCEKİ AY BORCUNDAN TAHSLİAT" -> "ÖNCEKİ AY AİDAT BORCU İÇİN YAPTIĞINIZ
+// ÖDEME". Yeni adda TAHS geçmediği ve BORC geçtiği için sütun borç sütunu
+// sanılıp düşüyordu; panelde "Yaptığınız Ödeme" satırı hiç görünmüyordu.
+const odemeBaslikli = toBuffer([
+  ["ARALIK AYI AİDAT TABLOSU - SON ÖDEME TARİHİ 31.12.2026"],
+  [
+    "DAİRE NR.", "ÖNCEKİ AY AİDAT BORCU", "ÖNCEKİ AY AİDAT BORCU İÇİN YAPTIĞINIZ ÖDEME",
+    "ÖNCEKİ AYDAN DEVİR", "GECİKME TAZMİNATI", "ISINMA DOĞALGAZ", "SICAK SU", "SABİT AİDAT", "TOPLAM",
+    null, "ÖNCEKİ AY DEMİRBAŞ BORCU", "ÖNCEKİ AY DEMİRBAŞ BORCU İÇİN YAPTIĞINIZ ÖDEME",
+    "ÖNCEKİ AYDAN DEVİR", "GECİKME TAZMİNATI", "HASTA RAMPASI", null, "TOPLAM",
+  ],
+  ["D11-18", 9411.35, 0, 9411.35, 470.57, 1347.05, 426.6, 2490, 14145.57, null, 2249.53, 0, 2249.53, 112.48, 1375, null, 3737.01],
+  ["B2.05A-01", 4716, 4716, 0, 0, 2928.36, 213.3, 2990, 6131.66, null, 0, 0, 0, 0, 0, null, 0],
+]);
+
+const [odemeD11, odemeB2] = parseAidatDemirbasWorkbook(odemeBaslikli);
+console.log("\nAidat (\"YAPTIĞINIZ ÖDEME\" başlığı):", odemeD11.aidat, odemeD11.demirbas);
+console.assert(odemeD11.aidat.tahsilat === 0, "Ödeme sütunu null kalmamalı (0 ödeme de gösterilmeli)");
+console.assert(odemeB2.aidat.tahsilat === 4716, "Aidat ödemesi okunmalı");
+console.assert(odemeB2.aidat.devirBorc === 4716, "Borç sütunu ödeme sütunuyla karışmamalı");
+console.assert(odemeD11.aidat.devir === 9411.35, "ÖNCEKİ AYDAN DEVİR kaymamalı");
+console.assert(odemeD11.aidat.toplam === 14145.57, "Aidat toplamı hatalı");
+console.assert(odemeD11.demirbas?.tahsilat === 0, "Demirbaş ödeme sütunu da okunmalı");
+console.assert(odemeD11.demirbas?.devirBorc === 2249.53, "Demirbaş borcu ödemeyle karışmamalı");
+console.assert(odemeD11.demirbas?.devir === 2249.53 && odemeD11.demirbas?.gecikme === 112.48, "Demirbaş kalemleri kaymamalı");
+console.assert(
+  odemeD11.demirbas?.yeniKalemler.length === 1 && odemeD11.demirbas?.yeniKalemler[0].tutar === 1375,
+  "HASTA RAMPASI kalemi okunmalı",
+);
+console.assert(
+  odemeD11.demirbas?.yeniKalemler[0].aciklama === "HASTA RAMPASI",
+  "Kalem açıklaması özgün hâliyle saklanmalı",
+);
+
 console.log("\nTüm assertion'lar geçti (hata görünmüyorsa).");

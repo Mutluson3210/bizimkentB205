@@ -72,15 +72,18 @@ function detectColumns(headerRow: unknown[]): ColumnMap | null {
       // yazımla gelebiliyor ve yazım hatası da olabiliyor:
       //   önceki ay borcu : "DEVİR AİDAT"          -> "ÖNCEKİ AY AİDAT BORCU"
       //   yapılan ödeme   : "ÖNCEKİ AY TAHSİLATI"  -> "ÖNCEKİ AY BORCUNDAN TAHSLİAT"
+      //                                            -> "ÖNCEKİ AY AİDAT BORCU
+      //                                                İÇİN YAPTIĞINIZ ÖDEME"
       // Bu yüzden eşleşmeler gevşek. SIRA ÖNEMLİ:
-      //   1) "TAHS" önce — "...BORCUNDAN TAHSLİAT" hem BORC hem TAHS içeriyor,
-      //      ödeme sütunu borç sütunu sanılmamalı ("TAHSİLAT"/"TAHSLİAT" ikisi de).
+      //   1) "TAHS"/"ODEME" önce — ödeme sütununun her üç adı da "BORC"
+      //      içeriyor, borç sütunu sanılmamalı ("TAHSİLAT"/"TAHSLİAT" ikisi de).
+      //      "SON ÖDEME TARİHİ" gibi notlar TARIH ile ayıklanır.
       //   2) borç/DEVİR AİDAT sonra — "DEVİR AİDAT" jenerik DEVIR'e düşmemeli.
       //   3) "DEVİR DEMİRBAŞ" yoksayılır, en sonda jenerik DEVIR =
       //      "ÖNCEKİ AYDAN DEVİR".
       if (h.includes("DAIRE")) {
         daire ??= i;
-      } else if (h.includes("TAHS")) {
+      } else if (h.includes("TAHS") || (h.includes("ODEME") && !h.includes("TARIH"))) {
         cols.aidatTahsilat ??= i;
       } else if (h.includes("BORC") || h.includes("DEVIR AIDAT") || h.includes("AIDAT DEVIR")) {
         cols.aidatDevirBorc ??= i;
@@ -101,9 +104,10 @@ function detectColumns(headerRow: unknown[]): ColumnMap | null {
         section = "demirbas";
       }
     } else {
-      // Aidat bölümüyle aynı sıra gerekçesi: "...BORCUNDAN TAHSLİAT" hem BORC
-      // hem TAHS içerdiği için TAHS önce denenir.
-      if (h.includes("TAHS")) {
+      // Aidat bölümüyle aynı sıra gerekçesi: ödeme sütununun adı ("...BORCUNDAN
+      // TAHSLİAT" / "...BORCU İÇİN YAPTIĞINIZ ÖDEME") hem BORC hem TAHS/ODEME
+      // içerdiği için TAHS/ODEME önce denenir.
+      if (h.includes("TAHS") || (h.includes("ODEME") && !h.includes("TARIH"))) {
         cols.demirbasTahsilat ??= i;
       } else if (h.includes("BORC")) {
         cols.demirbasDevirBorc ??= i;
