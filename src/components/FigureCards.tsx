@@ -32,6 +32,17 @@ function Row({
   );
 }
 
+/** Kart içinde, tutarların altında duran bilgi şeridi. Satır değil: tutar
+ * taşımadığı için Row'un etiket/tutar düzenine girmiyor. Yazdırmada da
+ * görünür — basılı dökümde son ödeme tarihi en çok işe yarayan bilgi. */
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mt-2 rounded-lg border border-brand-navy/20 bg-brand-navy-light px-3 py-2 text-xs font-medium text-brand-navy">
+      {children}
+    </p>
+  );
+}
+
 function TotalRow({ value }: { value: number | null | undefined }) {
   const negative = (value ?? 0) < 0;
   return (
@@ -69,6 +80,7 @@ export function AidatCard({ aidat }: { aidat: PeriodFigures["aidat"] }) {
           <Row label="Sıcak Su" value={aidat.sicak_su} />
           <Row label="Sabit Aidat" value={aidat.sabit_aidat} />
           <TotalRow value={aidat.toplam} />
+          <Note>Aidatların son ödeme tarihi her ayın son günüdür.</Note>
         </>
       )}
     </Card>
