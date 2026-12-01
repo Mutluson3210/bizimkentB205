@@ -219,5 +219,32 @@ const tekrarRows = parseAidatDemirbasWorkbook(tekrarBaslikli);
 console.log("\nTekrarlayan başlıklı bloklar:", tekrarRows.map((r) => r.daireNoRaw));
 console.assert(tekrarRows.length === 2, "Tekrarlayan başlıkta satırlar iki kez okunmamalı");
 
+// Sıcak Su tutar sütununun adı aylar arasında elle değişiyor: Aralık 2026'da
+// "SICAK SU PAYI TL" yerine "SICAK SU AİDATI" yazılmıştı. Tanınmayınca her
+// daireye sessizce 0 TL yazıldı ve yükleme başarılı göründü.
+const ssAidatiBaslik = toBuffer([
+  ["DAİRE NR.", "AYBAŞI SAYAÇ", "AYSONU SAYAÇ", "KULLANILAN M3", "M3 FİYATI", "SICAK SU AİDATI"],
+  ["B2.05A-01", 71, 72, 1, 213, 213],
+  ["D11-5", 429, 431, 2, 213, 426],
+]);
+
+const ssAidati = parseSicakSuWorkbook(ssAidatiBaslik);
+console.log("\nSıcak Su (\"SICAK SU AİDATI\" başlığı):", ssAidati);
+console.assert(ssAidati.length === 2, "İki satır okunmalı");
+console.assert(ssAidati[0].sicakSuPayiTl === 213, "\"SICAK SU AİDATI\" tutar sütunu olarak okunmalı");
+console.assert(ssAidati[1].sicakSuPayiTl === 426, "Tutar satır satır doğru okunmalı");
+console.assert(ssAidati[0].m3Fiyati === 213, "\"M3 FİYATI\" tutar sütunuyla karışmamalı");
+console.assert(ssAidati[0].kullanilanM3 === 1, "Diğer sütunlar kaymamalı");
+
+// Tutar sütunu hiç tanınmazsa 0 TL yazmak yerine satır DÖNDÜRÜLMEMELİ; yükleme
+// ekranı "sütun başlıklarını kontrol edin" hatası verir.
+const ssTutarsiz = toBuffer([
+  ["DAİRE NR.", "AYBAŞI SAYAÇ", "AYSONU SAYAÇ", "KULLANILAN M3", "M3 FİYATI"],
+  ["B2.05A-01", 71, 72, 1, 213],
+]);
+console.assert(
+  parseSicakSuWorkbook(ssTutarsiz).length === 0,
+  "Tutar sütunu yokken sessizce 0 TL'lik satır üretilmemeli",
+);
 
 console.log("\nTüm assertion'lar geçti (hata görünmüyorsa).");

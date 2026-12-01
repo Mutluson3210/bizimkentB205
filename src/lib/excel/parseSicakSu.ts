@@ -38,12 +38,15 @@ function detectColumns(labels: string[]): ColumnMap | null {
   labels.forEach((h, i) => {
     if (!h) return;
 
+    // Tutar sütununun adı aylar arasında elle değişiyor: "SICAK SU PAYI TL" ->
+    // "SICAK SU AİDATI". Bu yüzden PAYI dışında AIDAT/TUTAR de kabul edilir.
+    // "M3 FİYATI" daha önce FIYAT'a düştüğü için buraya gelmez.
     if (h.includes("DAIRE")) daire ??= i;
     else if (h.includes("AYBASI")) cols.aybasi ??= i;
     else if (h.includes("AYSONU")) cols.aysonu ??= i;
     else if (h.includes("KULLANILAN")) cols.kullanilanM3 ??= i;
     else if (h.includes("FIYAT")) cols.m3Fiyati ??= i;
-    else if (h.includes("PAYI")) cols.payi ??= i;
+    else if (h.includes("PAYI") || h.includes("AIDAT") || h.includes("TUTAR")) cols.payi ??= i;
   });
 
   if (daire === undefined) return null;
@@ -85,6 +88,12 @@ function parseHeaderBlock(grid: SheetGrid, headerRowIdx: number): SicakSuRow[] {
     ? own
     : fillMissingColumns(own, detectColumns(stackedHeaderLabels(grid, headerRowIdx)));
 
+  // Tutar sütunu tanınmadıysa HİÇ satır döndürülmez. Aksi halde her daireye
+  // sessizce 0 TL yazılırdı ve yükleme "başarılı" görünürdü (Aralık 2026'da
+  // "SICAK SU AİDATI" başlığı tanınmadığı için tam olarak bu oldu). Boş sonuç,
+  // yükleme ekranında "sütun başlıklarını kontrol edin" hatasına dönüşür.
+  if (cols.payi === undefined) return [];
+
   const dataRowIdxs = collectDataRows(grid, headerRowIdx + 1, cols.daire);
 
   const rows: SicakSuRow[] = [];
@@ -102,7 +111,7 @@ function parseHeaderBlock(grid: SheetGrid, headerRowIdx: number): SicakSuRow[] {
       aysonuSayac: cols.aysonu !== undefined ? parseTRNumber(row[cols.aysonu]) : null,
       kullanilanM3: cols.kullanilanM3 !== undefined ? parseTRNumber(row[cols.kullanilanM3]) : null,
       m3Fiyati: cols.m3Fiyati !== undefined ? parseTRNumber(row[cols.m3Fiyati]) : null,
-      sicakSuPayiTl: cols.payi !== undefined ? parseTRNumber(row[cols.payi]) : 0,
+      sicakSuPayiTl: parseTRNumber(row[cols.payi]),
     });
   }
 
