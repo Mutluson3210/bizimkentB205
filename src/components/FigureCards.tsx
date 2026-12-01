@@ -127,6 +127,7 @@ export function DemirbasCard({ demirbas }: { demirbas: PeriodFigures["demirbas"]
               <Row label="Yeni Demirbaş Kalemi" value={0} />
             ))}
           <TotalRow value={demirbas.toplam} />
+          <Note>Demirbaş ödemelerinin son ödeme tarihi her ayın son günüdür.</Note>
         </>
       )}
     </Card>
