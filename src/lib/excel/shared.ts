@@ -43,15 +43,34 @@ export function readWorkbookSheets(buffer: ArrayBuffer): SheetGrid[] {
   });
 }
 
+/** Satırın tamamı boş mu (tüm hücreler null / boş metin)? */
+function isBlankRow(grid: SheetGrid, r: number): boolean {
+  const row = grid[r];
+  if (!row) return true;
+  return row.every((cell) => cell == null || String(cell).trim() === "");
+}
+
 /** İlk hücresi "BLOK-123" desenine uyan satırları (veri satırları) başlangıç
- * indeksinden itibaren toplar; desene uymayan ilk satırda durur
- * (dipnot/IBAN gibi footer metinlerini otomatik eler). */
+ * indeksinden itibaren toplar; desene uymayan DOLU ilk satırda durur
+ * (dipnot/IBAN gibi footer metinlerini ve tekrarlayan başlık satırlarını
+ * otomatik eler).
+ *
+ * TAMAMEN BOŞ satırlar bloğu bitirmez, atlanır: bloklar (B2.05A, B2.05B,
+ * B1.11, D11) tek sayfada başlığı YALNIZCA BİR KEZ yazıp aralarına birkaç boş
+ * satır koyarak da gelebiliyor. Boş satırda durulursa yalnızca ilk blok okunur.
+ * Tekrarlayan başlıklı dosyalarda ise başlık satırı dolu olduğu için burada
+ * durulur; o blok `findHeaderRows` üzerinden kendi başlığıyla işlenir, satırlar
+ * iki kez okunmaz. */
 export function collectDataRows(grid: SheetGrid, startRow: number, daireColIndex: number): number[] {
   const rows: number[] = [];
   for (let r = startRow; r < grid.length; r++) {
     const cell = grid[r]?.[daireColIndex];
-    if (!parseDaireNo(cell)) break;
-    rows.push(r);
+    if (parseDaireNo(cell)) {
+      rows.push(r);
+      continue;
+    }
+    if (isBlankRow(grid, r)) continue;
+    break;
   }
   return rows;
 }

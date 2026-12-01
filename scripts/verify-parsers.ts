@@ -160,4 +160,64 @@ console.assert(dYeni.aidat.devirBorc === 3648.92 && dYeni.aidat.tahsilat === 269
 const [dKalemsiz] = parseAidatDemirbasWorkbook(aidatYeniAdlar);
 console.assert(dKalemsiz.demirbas?.yeniKalemler.length === 0, "Kalem sütunu yoksa boş dizi olmalı");
 
+// Aralık 2026 dosya düzeni: 4 blok TEK sayfada, başlık YALNIZCA BİR KEZ, bloklar
+// arası birkaç tamamen boş satır. Boş satırda durulursa yalnızca ilk blok okunur
+// (Aralık'ta tam olarak bu oldu: sadece B2.05A yüklendi).
+const AIDAT_BASLIK = [
+  "DAİRE NR.", "ÖNCEKİ AY AİDAT BORCU", "ÖNCEKİ AY BORCUNDAN TAHSLİAT", "ÖNCEKİ AYDAN DEVİR",
+  "GECİKME TAZMİNATI", "ISINMA DOĞALGAZ", "SICAK SU", "SABİT AİDAT", "TOPLAM",
+  null, "ÖNCEKİ AY DEMİRBAŞ BORCU", "ÖNCEKİ AY BORCUNDAN TAHSLİAT", "ÖNCEKİ AYDAN DEVİR",
+  "GECİKME TAZMİNATI", "HASTA RAMPASI", null, "TOPLAM",
+];
+const veriSatiri = (daire: string, rampa: number) =>
+  [daire, 3648.92, 2690.41, 958.51, 47.93, 1726, 646.4, 3045, 6423.84, null, 300, 180, 120, 6, rampa, null, 1626];
+
+const bosSatirliBloklar = toBuffer([
+  ["ARALIK AYI AİDAT TABLOSU - SON ÖDEME TARİHİ 31.12.2026"],
+  AIDAT_BASLIK,
+  veriSatiri("B2.05A-01", 0),
+  veriSatiri("B2.05A-02", 0),
+  [], [], [],
+  veriSatiri("B2.05B-19", 0),
+  veriSatiri("B2.05B-20", 0),
+  [], [], [],
+  veriSatiri("D11-1", 1375),
+  [], [],
+  ["IBAN: TR00 0000 0000 0000"],
+  veriSatiri("D11-2", 1375),
+]);
+
+const bosSatirliRows = parseAidatDemirbasWorkbook(bosSatirliBloklar);
+console.log(
+  "\nBoş satırla ayrılmış bloklar:",
+  bosSatirliRows.map((r) => r.daireNoRaw),
+);
+console.assert(bosSatirliRows.length === 5, "Boş satırlar bloğu bitirmemeli; 5 satır beklenir");
+console.assert(
+  new Set(bosSatirliRows.map((r) => r.blockCode)).size === 3,
+  "Üç bloğun tamamı okunmalı (B2.05A, B2.05B, D11)",
+);
+console.assert(
+  !bosSatirliRows.some((r) => r.daireNoRaw === "D11-2"),
+  "Dipnot (IBAN) satırından sonrası okunmamalı",
+);
+console.assert(
+  bosSatirliRows.find((r) => r.daireNoRaw === "D11-1")?.demirbas?.yeniKalemler[0].tutar === 1375,
+  "Yeni kalem yalnızca sonraki bloklarda doluysa da okunmalı",
+);
+
+// Tekrarlayan başlıklı eski düzen: boş satır atlamak satırları İKİ KEZ okumamalı.
+const tekrarBaslikli = toBuffer([
+  AIDAT_BASLIK,
+  veriSatiri("B2.05A-01", 0),
+  [],
+  AIDAT_BASLIK,
+  veriSatiri("B2.05B-19", 0),
+]);
+
+const tekrarRows = parseAidatDemirbasWorkbook(tekrarBaslikli);
+console.log("\nTekrarlayan başlıklı bloklar:", tekrarRows.map((r) => r.daireNoRaw));
+console.assert(tekrarRows.length === 2, "Tekrarlayan başlıkta satırlar iki kez okunmamalı");
+
+
 console.log("\nTüm assertion'lar geçti (hata görünmüyorsa).");
